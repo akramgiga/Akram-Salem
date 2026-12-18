@@ -13,7 +13,7 @@ using Pos.SharedKernel;
 var builder = WebApplication.CreateBuilder(args);
 var authOptions = new AuthOptions(builder.Configuration["Jwt:Issuer"] ?? "NextGenPos", builder.Configuration["Jwt:Audience"] ?? "NextGenPos.Client", builder.Configuration["Jwt:SigningKey"] ?? "development-only-change-this-signing-key-please-32-chars", int.TryParse(builder.Configuration["Jwt:AccessMinutes"], out var minutes) ? minutes : 30, int.TryParse(builder.Configuration["Jwt:RefreshDays"], out var days) ? days : 14);
 var sql = builder.Configuration.GetConnectionString("SqlServer") ?? "Server=localhost,1433;Database=NextGenPos;User Id=sa;Password=NextGen_Strong_Passw0rd!;TrustServerCertificate=True";
-builder.Services.AddDbContext<IdentityDbContext>(options => options.UseSqlServer(sql));
+builder.Services.AddDbContext<PosDbContext>(options => options.UseSqlServer(sql));
 builder.Services.AddSingleton(authOptions);
 builder.Services.AddSingleton<PasswordHasher>();
 builder.Services.AddScoped<AuthService>();
@@ -22,12 +22,13 @@ builder.Services.AddAuthorization(options => { options.AddPolicy("sales.invoice.
 builder.Services.AddSingleton<IOutbox, InMemoryOutbox>();
 builder.Services.AddSingleton<InventoryService>();
 builder.Services.AddSingleton<IStockService>(sp => sp.GetRequiredService<InventoryService>());
+builder.Services.AddSingleton<InventoryWorkflow>();
 builder.Services.AddSingleton<AccountingService>();
 builder.Services.AddSingleton<IJournalWriter>(sp => sp.GetRequiredService<AccountingService>());
 builder.Services.AddSingleton<SalesService>();
 builder.Services.AddHealthChecks();
 var app = builder.Build();
-if (app.Configuration["APPLY_MIGRATIONS"]?.Equals("true", StringComparison.OrdinalIgnoreCase) == true) { using var scope = app.Services.CreateScope(); scope.ServiceProvider.GetRequiredService<IdentityDbContext>().Database.Migrate(); }
+if (app.Configuration["APPLY_MIGRATIONS"]?.Equals("true", StringComparison.OrdinalIgnoreCase) == true) { using var scope = app.Services.CreateScope(); scope.ServiceProvider.GetRequiredService<PosDbContext>().Database.Migrate(); }
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapGet("/health", () => Results.Ok(new { status = "healthy", service = "nextgen-pos", timestamp = DateTimeOffset.UtcNow }));
@@ -45,6 +46,10 @@ app.MapPost("/api/v1/inventory/receipts", (ReceiveRequest request, IStockService
 app.MapGet("/api/v1/inventory/{productId:guid}", (Guid productId, IStockService stock) => Results.Ok(new { productId, available = stock.Available(productId), weightedAverageCost = stock.WeightedAverageCost(productId), levels = stock.GetStockLevels().Where(x => x.ProductId == productId) })).RequireAuthorization();
 app.MapGet("/api/v1/inventory/stock-levels", (Guid? warehouseId, IStockService stock) => Results.Ok(stock.GetStockLevels(warehouseId))).RequireAuthorization();
 app.MapGet("/api/v1/inventory/shortages", (Guid? warehouseId, IStockService stock) => Results.Ok(stock.GetShortageAlerts(warehouseId))).RequireAuthorization();
+app.MapPost("/api/v1/inventory/stocktakes", (OpenStocktakeRequest request, InventoryWorkflow workflow) => Results.Created("/api/v1/inventory/stocktakes", new { id = workflow.OpenStocktake(request.WarehouseId, request.ProductIds) })).RequireAuthorization("inventory.receive");
+app.MapGet("/api/v1/inventory/stocktakes/{id:guid}", (Guid id, InventoryWorkflow workflow) => Results.Ok(workflow.GetStocktake(id))).RequireAuthorization();
+app.MapPost("/api/v1/inventory/stocktakes/{id:guid}/lines/{productId:guid}", (Guid id, Guid productId, CountStocktakeRequest request, InventoryWorkflow workflow) => Results.Ok(workflow.Count(id, productId, request.CountedQty))).RequireAuthorization("inventory.receive");
+app.MapGet("/api/v1/inventory/reports/stock", (Guid? warehouseId, InventoryWorkflow workflow) => Results.Ok(workflow.BuildReport(warehouseId))).RequireAuthorization();
 app.MapPost("/api/v1/sales", (SaleRequest request, SalesService sales) => Results.Ok(sales.Post(request.Lines, request.Payments, request.SaleDate))).RequireAuthorization("sales.invoice.create");
 app.MapGet("/api/v1/accounting/journals", (IJournalWriter journal) => Results.Ok(journal.Entries)).RequireAuthorization("accounting.view");
 app.MapHealthChecks("/health/ready");
@@ -56,4 +61,6 @@ public sealed record RefreshRequest(string RefreshToken);
 public sealed record WarehouseRequest(Guid Id, string Code, string Name);
 public sealed record ProductRequest(Guid Id, string Code, string Name, bool TrackExpiry, bool BlockExpiredSale, PickingStrategy PickingStrategy, decimal MinStockLevel = 0, decimal MaxStockLevel = 0, decimal ReorderPoint = 0);
 public sealed record ReceiveRequest(Guid ProductId, decimal Quantity, decimal UnitCost, DateOnly? ExpiryDate, Guid WarehouseId = default);
+public sealed record OpenStocktakeRequest(Guid WarehouseId, IReadOnlyCollection<Guid> ProductIds);
+public sealed record CountStocktakeRequest(decimal CountedQty);
 public sealed record SaleRequest(IReadOnlyCollection<SaleLine> Lines, IReadOnlyCollection<Payment> Payments, DateOnly SaleDate);
