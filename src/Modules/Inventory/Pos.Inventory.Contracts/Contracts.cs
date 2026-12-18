@@ -4,6 +4,7 @@ public enum StockAlertKind { OutOfStock, BelowMin, NearReorder }
 public sealed record Warehouse(Guid Id, string Code, string Name, bool IsActive = true);
 public sealed record Product(Guid Id, string Code, string Name, bool TrackExpiry, bool BlockExpiredSale, PickingStrategy PickingStrategy, decimal MinStockLevel = 0, decimal MaxStockLevel = 0, decimal ReorderPoint = 0);
 public sealed record StockMoved(Guid ProductId, Guid WarehouseId, decimal Quantity, decimal UnitCost, string Reason, DateTimeOffset OccurredAt);
+public interface IStockMovementPublisher { void Publish(StockMoved movement); }
 public sealed record StockLevel(Guid ProductId, Guid WarehouseId, decimal Available, decimal MinStockLevel, decimal ReorderPoint, decimal DailyVelocity, decimal DaysOfCover);
 public sealed record StockShortageAlert(Guid ProductId, Guid WarehouseId, StockAlertKind Kind, decimal Available, decimal Threshold, decimal SuggestedReorderQuantity);
 public interface IStockService
