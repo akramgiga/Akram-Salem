@@ -38,9 +38,13 @@ app.MapPost("/api/v1/auth/refresh", async (RefreshRequest request, AuthService a
 app.MapGet("/api/v1/auth/me", (HttpContext context) => Results.Ok(new { userId = context.User.FindFirst("sub")?.Value, userName = context.User.Identity?.Name, permissions = context.User.FindAll("permission").Select(x => x.Value).ToArray() })).RequireAuthorization();
 app.MapPost("/api/v1/outbox", async (OutboxMessage message, IOutbox outbox, CancellationToken ct) => { await outbox.EnqueueAsync(message with { Id = Guid.CreateVersion7(), OccurredAt = DateTimeOffset.UtcNow }, ct); return Results.Accepted(value: message); });
 app.MapGet("/api/v1/outbox", (IOutbox outbox) => Results.Ok(outbox.Pending));
-app.MapPost("/api/v1/inventory/products", (ProductRequest request, IStockService stock) => { var id = request.Id == Guid.Empty ? Guid.CreateVersion7() : request.Id; stock.AddProduct(id, request.Code, request.Name, request.TrackExpiry, request.BlockExpiredSale, request.PickingStrategy); return Results.Created($"/api/v1/inventory/products/{id}", new { id }); }).RequireAuthorization("inventory.receive");
-app.MapPost("/api/v1/inventory/receipts", (ReceiveRequest request, IStockService stock) => { stock.Receive(request.ProductId, request.Quantity, request.UnitCost, request.ExpiryDate); return Results.Accepted(); }).RequireAuthorization("inventory.receive");
-app.MapGet("/api/v1/inventory/{productId:guid}", (Guid productId, IStockService stock) => Results.Ok(new { productId, available = stock.Available(productId), weightedAverageCost = stock.WeightedAverageCost(productId) })).RequireAuthorization();
+app.MapPost("/api/v1/inventory/warehouses", (WarehouseRequest request, IStockService stock) => { var id = request.Id == Guid.Empty ? Guid.CreateVersion7() : request.Id; stock.AddWarehouse(id, request.Code, request.Name); return Results.Created($"/api/v1/inventory/warehouses/{id}", new { id }); }).RequireAuthorization("inventory.receive");
+app.MapGet("/api/v1/inventory/warehouses", (IStockService stock) => Results.Ok(stock.Warehouses)).RequireAuthorization();
+app.MapPost("/api/v1/inventory/products", (ProductRequest request, IStockService stock) => { var id = request.Id == Guid.Empty ? Guid.CreateVersion7() : request.Id; stock.AddProduct(id, request.Code, request.Name, request.TrackExpiry, request.BlockExpiredSale, request.PickingStrategy, request.MinStockLevel, request.MaxStockLevel, request.ReorderPoint); return Results.Created($"/api/v1/inventory/products/{id}", new { id }); }).RequireAuthorization("inventory.receive");
+app.MapPost("/api/v1/inventory/receipts", (ReceiveRequest request, IStockService stock) => { stock.Receive(request.WarehouseId, request.ProductId, request.Quantity, request.UnitCost, request.ExpiryDate); return Results.Accepted(); }).RequireAuthorization("inventory.receive");
+app.MapGet("/api/v1/inventory/{productId:guid}", (Guid productId, IStockService stock) => Results.Ok(new { productId, available = stock.Available(productId), weightedAverageCost = stock.WeightedAverageCost(productId), levels = stock.GetStockLevels().Where(x => x.ProductId == productId) })).RequireAuthorization();
+app.MapGet("/api/v1/inventory/stock-levels", (Guid? warehouseId, IStockService stock) => Results.Ok(stock.GetStockLevels(warehouseId))).RequireAuthorization();
+app.MapGet("/api/v1/inventory/shortages", (Guid? warehouseId, IStockService stock) => Results.Ok(stock.GetShortageAlerts(warehouseId))).RequireAuthorization();
 app.MapPost("/api/v1/sales", (SaleRequest request, SalesService sales) => Results.Ok(sales.Post(request.Lines, request.Payments, request.SaleDate))).RequireAuthorization("sales.invoice.create");
 app.MapGet("/api/v1/accounting/journals", (IJournalWriter journal) => Results.Ok(journal.Entries)).RequireAuthorization("accounting.view");
 app.MapHealthChecks("/health/ready");
@@ -49,6 +53,7 @@ public partial class Program { }
 public sealed record RegisterRequest(string UserName, string Password, string Role = "cashier");
 public sealed record LoginRequest(string UserName, string Password);
 public sealed record RefreshRequest(string RefreshToken);
-public sealed record ProductRequest(Guid Id, string Code, string Name, bool TrackExpiry, bool BlockExpiredSale, PickingStrategy PickingStrategy);
-public sealed record ReceiveRequest(Guid ProductId, decimal Quantity, decimal UnitCost, DateOnly? ExpiryDate);
+public sealed record WarehouseRequest(Guid Id, string Code, string Name);
+public sealed record ProductRequest(Guid Id, string Code, string Name, bool TrackExpiry, bool BlockExpiredSale, PickingStrategy PickingStrategy, decimal MinStockLevel = 0, decimal MaxStockLevel = 0, decimal ReorderPoint = 0);
+public sealed record ReceiveRequest(Guid ProductId, decimal Quantity, decimal UnitCost, DateOnly? ExpiryDate, Guid WarehouseId = default);
 public sealed record SaleRequest(IReadOnlyCollection<SaleLine> Lines, IReadOnlyCollection<Payment> Payments, DateOnly SaleDate);
