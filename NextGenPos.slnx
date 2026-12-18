@@ -13,6 +13,9 @@
     <Project Path="src/Modules/Accounting/Pos.Accounting.Contracts/Pos.Accounting.Contracts.csproj" />
     <Project Path="src/Modules/Accounting/Pos.Accounting.Domain/Pos.Accounting.Domain.csproj" />
   </Folder>
+  <Folder Name="/src/Modules/Identity/">
+    <Project Path="src/Modules/Identity/Pos.Identity.Infrastructure/Pos.Identity.Infrastructure.csproj" />
+  </Folder>
   <Folder Name="/src/Modules/Inventory/">
     <Project Path="src/Modules/Inventory/Pos.Inventory.Contracts/Pos.Inventory.Contracts.csproj" />
     <Project Path="src/Modules/Inventory/Pos.Inventory.Domain/Pos.Inventory.Domain.csproj" />
