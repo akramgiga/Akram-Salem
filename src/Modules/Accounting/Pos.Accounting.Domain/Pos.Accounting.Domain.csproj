@@ -1,0 +1,1 @@
+<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><RootNamespace>Pos.Accounting.Domain</RootNamespace></PropertyGroup><ItemGroup><ProjectReference Include="../Pos.Accounting.Contracts/Pos.Accounting.Contracts.csproj" /></ItemGroup></Project>
