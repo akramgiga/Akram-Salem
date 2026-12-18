@@ -22,6 +22,7 @@ builder.Services.AddAuthorization(options => { options.AddPolicy("sales.invoice.
 builder.Services.AddSingleton<IOutbox, InMemoryOutbox>();
 builder.Services.AddSingleton<AccountingService>();
 builder.Services.AddSingleton<IJournalWriter>(sp => sp.GetRequiredService<AccountingService>());
+builder.Services.AddSingleton<IJournalReader>(sp => sp.GetRequiredService<AccountingService>());
 builder.Services.AddSingleton<InventoryAccountingBridge>();
 builder.Services.AddSingleton<IStockMovementPublisher>(sp => sp.GetRequiredService<InventoryAccountingBridge>());
 builder.Services.AddSingleton<InventoryService>();
@@ -54,6 +55,7 @@ app.MapPost("/api/v1/inventory/stocktakes/{id:guid}/lines/{productId:guid}", (Gu
 app.MapGet("/api/v1/inventory/reports/stock", (Guid? warehouseId, InventoryWorkflow workflow) => Results.Ok(workflow.BuildReport(warehouseId))).RequireAuthorization();
 app.MapPost("/api/v1/sales", (SaleRequest request, SalesService sales) => Results.Ok(sales.Post(request.Lines, request.Payments, request.SaleDate))).RequireAuthorization("sales.invoice.create");
 app.MapGet("/api/v1/accounting/journals", (IJournalWriter journal) => Results.Ok(journal.Entries)).RequireAuthorization("accounting.view");
+app.MapGet("/api/v1/accounting/reports/general-ledger", (string? account, DateTimeOffset? from, DateTimeOffset? to, IJournalReader journal) => Results.Ok(journal.GetGeneralLedger(account, from, to))).RequireAuthorization("accounting.view");
 app.MapHealthChecks("/health/ready");
 app.Run();
 public partial class Program { }
