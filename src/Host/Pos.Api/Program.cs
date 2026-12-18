@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Pos.Accounting.Contracts;
 using Pos.Accounting.Domain;
+using Pos.Api;
 using Pos.Infrastructure.Common;
 using Pos.Identity.Infrastructure;
 using Pos.Inventory.Contracts;
@@ -34,6 +35,7 @@ var app = builder.Build();
 if (app.Configuration["APPLY_MIGRATIONS"]?.Equals("true", StringComparison.OrdinalIgnoreCase) == true) { using var scope = app.Services.CreateScope(); scope.ServiceProvider.GetRequiredService<PosDbContext>().Database.Migrate(); }
 app.UseAuthentication();
 app.UseAuthorization();
+app.MapGet("/openapi/v1.json", () => Results.Json(OpenApiDocumentFactory.Create())).AllowAnonymous();
 app.MapGet("/health", () => Results.Ok(new { status = "healthy", service = "nextgen-pos", timestamp = DateTimeOffset.UtcNow }));
 app.MapGet("/api/v1/finance/money/{amount:decimal}", (decimal amount) => Results.Ok(new Money(amount).Round()));
 app.MapPost("/api/v1/auth/register", async (RegisterRequest request, AuthService auth, CancellationToken ct) => { try { return Results.Ok(await auth.RegisterAsync(request.UserName, request.Password, request.Role, ct)); } catch (InvalidOperationException ex) { return Results.BadRequest(new { error = ex.Message }); } });
@@ -55,7 +57,15 @@ app.MapPost("/api/v1/inventory/stocktakes/{id:guid}/lines/{productId:guid}", (Gu
 app.MapGet("/api/v1/inventory/reports/stock", (Guid? warehouseId, InventoryWorkflow workflow) => Results.Ok(workflow.BuildReport(warehouseId))).RequireAuthorization();
 app.MapPost("/api/v1/sales", (SaleRequest request, SalesService sales) => Results.Ok(sales.Post(request.Lines, request.Payments, request.SaleDate))).RequireAuthorization("sales.invoice.create");
 app.MapGet("/api/v1/accounting/journals", (IJournalWriter journal) => Results.Ok(journal.Entries)).RequireAuthorization("accounting.view");
-app.MapGet("/api/v1/accounting/reports/general-ledger", (string? account, DateTimeOffset? from, DateTimeOffset? to, IJournalReader journal) => Results.Ok(journal.GetGeneralLedger(account, from, to))).RequireAuthorization("accounting.view");
+app.MapGet("/api/v1/accounting/reports/general-ledger", (string? account, DateTimeOffset? from, DateTimeOffset? to, IJournalReader journal) => Results.Ok(journal.GetGeneralLedger(account, from, to)))
+   .WithName("GetGeneralLedger")
+   .WithTags("Accounting Reports")
+   .WithSummary("تقرير الأستاذ العام")
+   .WithDescription("يعرض القيود مجمعة حسب الحساب مع إجمالي المدين والدائن والرصيد الجاري والختامي. يمكن التصفية بالحساب وفترة زمنية. الرصيد يحسب بصيغة المدين ناقص الدائن؛ لذلك تكون أرصدة حسابات الالتزامات الدائنة سالبة.")
+   .Produces<GeneralLedgerReport>(StatusCodes.Status200OK, "application/json")
+   .Produces(StatusCodes.Status401Unauthorized)
+   .Produces(StatusCodes.Status403Forbidden)
+   .RequireAuthorization("accounting.view");
 app.MapHealthChecks("/health/ready");
 app.Run();
 public partial class Program { }
