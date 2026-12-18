@@ -20,6 +20,18 @@ public sealed class InventoryAccountingBridge(IJournalWriter journal) : IStockMo
             return;
         }
 
+        if (movement.Reason.Equals("PurchaseReturn", StringComparison.OrdinalIgnoreCase) && movement.Quantity < 0)
+        {
+            journal.Post("PurchaseReturn", new JournalLine("AccountsPayable", value, 0), new JournalLine("Inventory", 0, value));
+            return;
+        }
+
+        if (movement.Reason.Equals("SalesReturn", StringComparison.OrdinalIgnoreCase) && movement.Quantity > 0)
+        {
+            journal.Post("SalesReturn", new JournalLine("Inventory", value, 0), new JournalLine("CostOfGoodsSold", 0, value));
+            return;
+        }
+
         if (movement.Quantity < 0)
             journal.Post("InventoryAdjustment", new JournalLine("InventoryAdjustmentExpense", value, 0), new JournalLine("Inventory", 0, value));
     }
