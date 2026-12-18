@@ -1,0 +1,1 @@
+<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><RootNamespace>Pos.Messaging</RootNamespace></PropertyGroup><ItemGroup><ProjectReference Include="../Pos.Infrastructure.Common/Pos.Infrastructure.Common.csproj" /></ItemGroup></Project>

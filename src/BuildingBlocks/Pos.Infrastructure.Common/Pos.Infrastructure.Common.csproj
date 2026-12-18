@@ -1,0 +1,1 @@
+<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><RootNamespace>Pos.Infrastructure.Common</RootNamespace></PropertyGroup><ItemGroup><ProjectReference Include="../Pos.SharedKernel/Pos.SharedKernel.csproj" /></ItemGroup></Project>

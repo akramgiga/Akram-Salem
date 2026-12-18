@@ -1,0 +1,15 @@
+<Solution>
+  <Folder Name="/src/" />
+  <Folder Name="/src/BuildingBlocks/">
+    <Project Path="src/BuildingBlocks/Pos.Infrastructure.Common/Pos.Infrastructure.Common.csproj" />
+    <Project Path="src/BuildingBlocks/Pos.Messaging/Pos.Messaging.csproj" />
+    <Project Path="src/BuildingBlocks/Pos.SharedKernel/Pos.SharedKernel.csproj" />
+  </Folder>
+  <Folder Name="/src/Host/">
+    <Project Path="src/Host/Pos.Api/Pos.Api.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Pos.ArchitectureTests/Pos.ArchitectureTests.csproj" />
+    <Project Path="tests/Pos.UnitTests/Pos.UnitTests.csproj" />
+  </Folder>
+</Solution>
